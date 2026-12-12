@@ -1,6 +1,6 @@
 # Agentic Software Engineering — Roadmap 3.0
 
-**8 stages · 12 flexible weeks · 20–40 minutes per session**
+**8 stages · 12–16 weeks · 20–40 minutes per session**
 
 Use one small feature at work or in a local repository. The examples follow a CSV importer that skips identical rows and rejects the whole batch on conflicting IDs.
 
@@ -19,7 +19,7 @@ Use one small feature at work or in a local repository. The examples follow a CS
 **Recommended** — Pick a second perspective when curious.  
 **Optional** — Follow a specific interest. These links never block progress.
 
-Check off **Explain** when you can answer without notes. Finish each stage with one **Build** task. Budget up to five hours per week including implementation.
+Check off **Explain** when you can answer without notes. Allow **about 60 hours** for Essential readings and selected exercises, or **80–100 hours** for the full program with all eight **Build** tasks. The 12 numbered weeks are study units. Spread heavier units over extra weeks as needed.
 
 ## 1. Agentic coding
 
@@ -29,7 +29,7 @@ Check off **Explain** when you can answer without notes. Finish each stage with 
 
 - [ ] **Concepts** — Trace model → tool request → runtime permission check → environment → observation. Identify where files, conversation history and context limits live.
 - [ ] **Essential** — [How Claude Code Works](https://code.claude.com/docs/en/how-claude-code-works). Follow one complete turn.
-- [ ] **Essential** — [Unrolling the Codex Agent Loop](https://openai.com/index/unrolling-the-codex-agent-loop/). Compare how a second runtime constructs model input.
+- [ ] **Essential** — [Unrolling the Codex Agent Loop](https://openai.com/en-US/index/unrolling-the-codex-agent-loop/). Compare how a second runtime constructs model input.
 - [ ] **Essential** — [Building Effective Agents](https://www.anthropic.com/research/building-effective-agents). Focus on the distinction between workflows and agents.
 - [ ] **Explain** — Why might identical prompts lead to different actions? Separate sampling variability from changes in context or environment.
 
@@ -103,7 +103,7 @@ Check off **Explain** when you can answer without notes. Finish each stage with 
 - [ ] **Essential** — [Demystifying Evals for AI Agents](https://www.anthropic.com/research/demystifying-evals-for-ai-agents). Focus on independent graders, repeated trials and traces.
 - [ ] **Explain** — Import a new row followed by a conflict. Why check both the absence of the new row and the original stored values? How could a reviewer inherit the author’s mistake?
 
-**Recommended** — [Harness Engineering](https://openai.com/index/harness-engineering/) on enforcing architecture with automated checks.
+**Recommended** — [Harness Engineering](https://openai.com/en-US/index/harness-engineering/) on enforcing architecture with automated checks.
 
 - [ ] **Build** — Add an independent regression test with a new row followed by a conflict. Confirm it catches a deliberately introduced overwrite and passes after restoring the fix.
 
@@ -118,7 +118,7 @@ Check off **Explain** when you can answer without notes. Finish each stage with 
 - [ ] **Essential** — [Hooks reference](https://code.claude.com/docs/en/hooks). Trace one pre-edit and one post-edit event, including timeout behavior.
 - [ ] **Explain** — How would you distinguish a skill that never activated, a faulty procedure and an edit path the hook never observed?
 
-**Recommended** — [Using Skills to Accelerate OSS Maintenance](https://developers.openai.com/blog/skills-agents-sdk). Identify what the authors automated outside the model.
+**Recommended** — [Using Skills to Accelerate OSS Maintenance](https://developers.openai.com/blog/skills-agents-sdk). Identify what the authors automated outside the model. Compare skill discovery and invocation with [Codex Skills](https://developers.openai.com/codex/skills/).
 
 ### Week 7 — MCP and tool design
 
@@ -129,7 +129,7 @@ Check off **Explain** when you can answer without notes. Finish each stage with 
 - [ ] **Essential** — [Writing Effective Tools for Agents](https://www.anthropic.com/engineering/writing-tools-for-agents). Compare naming, schemas, bounded responses and actionable errors.
 - [ ] **Explain** — Why should “no conflicts,” “ambiguous ID” and “service unavailable” lead to different actions? When would a CLI suffice?
 
-**Recommended** — [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk). Follow one request from input validation to output.
+**Recommended** — [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk). Follow one request from input validation to output. Compare how Claude Code and [Codex](https://developers.openai.com/codex/mcp/) connect to the same MCP server.
 
 - [ ] **Build** — Create an import review skill that calls a read-only MCP preview tool on fixture data. Attach a post-edit hook to run the regression test. Verify both a clean and a conflicting batch.
 
@@ -153,7 +153,7 @@ Check off **Explain** when you can answer without notes. Finish each stage with 
 - [ ] **Essential** — [Claude Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview). Trace a single call and identify which loop the SDK owns.
 - [ ] **Explain** — Which guarantees come from the schema, the repository and a human decision respectively?
 
-**Recommended** — [Pydantic AI — Output](https://ai.pydantic.dev/output/) for typed results and validation · [DSPy’s declarative programming model](https://arxiv.org/abs/2310.03714) · [Codex SDK](https://developers.openai.com/codex/sdk/) for comparison.
+**Recommended** — [Pydantic AI — Output](https://ai.pydantic.dev/output/) for typed results and validation · [Codex SDK](https://developers.openai.com/codex/sdk/) for comparison.
 
 ### Week 9 — Control flow and escalation
 
@@ -191,10 +191,10 @@ Check off **Explain** when you can answer without notes. Finish each stage with 
 **Goal** — Make project constraints discoverable to agents and enforce them independently in CI.
 
 - [ ] **Concepts** — Map repository instructions, setup scripts, scoped permissions, feedback loops and required checks to the failure each prevents.
-- [ ] **Essential** — [Harness Engineering](https://openai.com/index/harness-engineering/). Study repository legibility, executable boundaries and fast feedback.
+- [ ] **Essential** — [Harness Engineering](https://openai.com/en-US/index/harness-engineering/). Study repository legibility, executable boundaries and fast feedback.
 - [ ] **Explain** — Storage counts only identical rows as skipped. The CLI includes conflicts. Both local suites pass. Which end-to-end check would catch this disagreement before merge?
 
-**Recommended** — [OWASP GenAI Security Project](https://genai.owasp.org/). Review permissions for agents processing untrusted issues in CI.
+**Recommended** — [OWASP GenAI Security Project](https://genai.owasp.org/). Review permissions for agents processing untrusted issues in CI. Compare project and user settings in [Codex Configuration](https://developers.openai.com/codex/config-basic/).
 
 ### Week 12 — Recovery and observability
 
@@ -218,12 +218,26 @@ Check off **Explain** when you can answer without notes. Finish each stage with 
 
 ## Optional deep dives
 
+- **Workflow optimization** — [DSPy’s declarative programming model](https://arxiv.org/abs/2310.03714) for composing and optimizing model calls.
 - **Packaging** — [Claude Code Plugins](https://code.claude.com/docs/en/plugins) for distributing shared capabilities.
 - **Parallel work** — [Git worktrees](https://git-scm.com/docs/git-worktree) for isolated checkouts.
 - **Architecture** — [Building the Agentic Software Factory](https://www.oreilly.com/library/view/building-the-agentic/9781807782771/) for a longer perspective.
 
 ## Additional practice
 
-Use [Roadmap 2.0](./roadmap%202.0.md) as a lab manual. Its weeks 3–4 cover retrieval and memory, 5–8 cover extensions and 10–12 cover delegation, integration and recovery.
+Use [Roadmap 2.0](./roadmap%202.0.md) as a lab manual. Match labs by topic. The week numbers differ between editions.
+
+| Week in 3.0 | Week in 2.0 | Related exercise |
+|---|---|---|
+| 1–2 | 1 | Trace the agent loop and save a baseline |
+| 3 | 3–4 | Compare retrieval strategies and session handoffs |
+| 4 | 2 | Turn a requirement into a contract and plan |
+| 5 | 2, 11 | Derive acceptance checks and expose an integration defect |
+| 6 | 5–6 | Test skill activation and lifecycle hooks |
+| 7 | 7–8 | Connect an MCP server and handle tool failures |
+| 8–9 | 1, 9 | Compare an open loop with a state machine |
+| 10 | 10–11 | Delegate reviews and integrate parallel changes |
+| 11 | 11, 12 (extension) | Run integration and recovery checks in CI |
+| 12 | 12 | Interrupt a step and verify safe recovery |
 
 **Final question** — Pick a real task. Would you use a built-in feature, a scripted workflow or multiple agents? What evidence would change your mind?
