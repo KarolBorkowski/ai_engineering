@@ -1,149 +1,182 @@
 # Agentic coding
 
-*Week 1 · Agent loop, context and architecture patterns*
+*Week 1 · Inside the agent loop*
 
-**Control flow** determines who chooses the next action. **Capabilities** determine what actions are available. **State** determines what the next decision can use.
+Three decisions define a coding system. **Capabilities** determine what the model can request. **Control flow** determines who chooses the next action. **State** determines what evidence reaches the next decision.
 
-## 1. Control flow
+## 1. Augmented LLM
 
-| Design | Who chooses the next step? | Code review example |
+A model can reason about a repository it has never seen if the surrounding software supplies evidence and lets it request more.
+
+| Capability | Purpose | Example |
 |---|---|---|
-| Deterministic code | Explicit rules | Extract changed function signatures from the syntax tree |
-| Single LLM call | The caller supplies one task and consumes the answer | Explain a supplied diff |
-| Workflow | Code defines the paths and gates | Classify a change, select a predefined suite, summarize failures |
-| Agent | The model chooses actions from observations within runtime limits | Investigate a failure, follow dependencies and select tests as evidence emerges |
+| **Retrieval** | Select evidence relevant to a decision | Find callers of a changed function |
+| **Tools** | Request an operation and observe its result | Run a failing test in isolation |
+| **Memory** | Carry information across decisions or sessions | Save an architectural constraint for future changes |
 
-**A loop alone proves nothing.** A fixed retry loop is a workflow. A workflow can also delegate one step to an agent, then require independent checks before accepting its patch.
+These roles overlap. A search tool implements retrieval. A saved decision becomes useful when the runtime loads it or the model retrieves it.
 
-**Choosing the abstraction** — Start with the simplest design that handles the uncertainty. Extra calls add latency and cost. Before adopting a framework, inspect the prompts, tool schemas and retry logic it generates.
+**Capabilities and autonomy are independent.** A fixed pipeline can use all three capabilities. An agent can investigate a failure with read-only tools.
 
-### Augmented LLM
+## 2. Who chooses the next step?
 
-- **Retrieval** brings relevant evidence into the current decision.
-- **Tools** let the model request operations such as reading code or running tests.
-- **Memory** retains information for later decisions or sessions.
-
-One tool can serve several roles. A search tool retrieves evidence. A notebook tool can persist a finding. MCP provides a common protocol for exposing tools and resources. It does not decide when to use them.
-
-**Tool contracts** — Specify argument formats, side effects and errors. Returning an empty list for both “no matches” and “lookup failed” makes the next decision unreliable.
-
-## 2. Anatomy of a turn
-
-A **turn** starts with a user message and can span many **inferences** (model calls). The runtime builds the input for each one.
-
-```mermaid
-flowchart TD
-    A[Runtime assembles context] --> B[Model inference]
-    B -->|Answer or clarification| C[Return control to user]
-    B -->|Tool request| D{Runtime permission check}
-    D -->|Allowed| E[Tool runs in environment]
-    D -->|Denied| F[Record denial]
-    E -->|Result or error| G[Record request and observation]
-    F --> A
-    G --> A
-```
-
-**Gather context → act → verify** describes a common strategy. The model can return to investigation after a failed check or answer a question without editing anything.
-
-### Reading a tool trace
-
-| Event | What it establishes |
-|---|---|
-| Model requests a write | Intent only |
-| Runtime denies it before execution | This request made no write |
-| Tool starts and fails | Partial effects are possible |
-| Tool reports success | The operation met the tool’s own success criteria |
-| Independent check passes | The specific property checked holds under the tested conditions |
-
-**Example.** An importer raises the expected conflict exception after committing the first row. The exception test passes. To verify atomicity, compare persisted values before and after the rejected batch.
-
-## 3. Where state lives
-
-| Layer | Contents | Failure mode |
+| Design | What the developer specifies | Code review example |
 |---|---|---|
-| Environment | Files, running processes, database | A file changes after the agent reads it |
-| Session history | Messages, tool requests and observations | An earlier observation is mistaken for current state |
-| Active context | Instructions, tools and selected history supplied to one inference | A relevant constraint is omitted or compressed away |
-| Durable memory | Project rules, decisions, checkpoints | A saved assumption outlives its source |
+| Deterministic code | Exact rules | Extract changed function signatures from a syntax tree |
+| Single model call | Evidence and one judgment | Explain the impact of a supplied diff |
+| Workflow | Stages, branches and checks | Classify the diff, run a predefined suite, summarize failures |
+| Agent | Goal, tools and boundaries | Investigate an unfamiliar failure and choose tests as new clues emerge |
 
-A new session can inherit a modified checkout. Resuming an old session can restore a conversation about files that have since changed. **Re-read mutable evidence before acting on it.**
+A model can choose a branch inside a workflow. A script can retry a step in a loop. The useful distinction is **who determines the investigation path as evidence arrives**.
 
-### Context window, caching and compaction
+**Design rule** — Give the model discretion where the path is uncertain. Keep mandatory checks in code. A CI workflow can delegate diagnosis to an agent and still require an independent regression test.
 
-The **context window** limits the tokens available for input and generation in one call. Three mechanisms address different constraints.
+## 3. The agent loop
 
-- **Append-only history** preserves a stable prefix by adding new observations at the end. Multiple versions of a file can coexist.
-- **Prompt caching** reuses computation for an eligible exact prefix. A hit can lower input cost and latency. Cached tokens still occupy the window.
-- **Compaction** replaces older material with a shorter representation. It frees space but can lose detail and disrupt prefix reuse. Persist critical decisions separately.
+A **turn** can span many **inferences** (model calls). The **runtime** builds each input, interprets the response, checks permissions and returns tool results. The **environment** holds the actual files, processes and external state.
+
+### One turn in pseudocode
 
 ```text
-Call 1   [instructions][tools][task][observation A]
-Call 2   [instructions][tools][task][observation A][observation B]
-         └────────── reusable prefix ─────────────┘
+history.append(user_request)
+while within_budget():
+    input = assemble(instructions, tool_definitions, history)
+    reply = model(input)
+    history.append(reply)
+
+    if reply.is_final:
+        return reply.text
+
+    call = reply.tool_request
+    result = execute(call) if authorized(call) else denial
+    history.append(observation(call.id, result))
+
+return incomplete
 ```
 
-Keep changing metadata near the end. A new timestamp at the start breaks prefix reuse for everything after it. A cache hit cannot refresh a stale file read.
+This simplified loop handles one request per call. With concurrent tools, **call IDs** match observations to requests even when results arrive out of order.
 
-**Token accounting.** If the input grows by 1,000 tokens per call from 1,000 to 5,000, the fifth call uses 5,000 input tokens. Across five calls the total is **15,000**. With fixed growth and no truncation, cumulative input grows quadratically. Billed cost depends on cache hits and pricing.
+**Gather context → act → verify** describes a strategy. A read may settle the question immediately. A failed verification can send the agent back to investigation.
+
+### Reading a trace
+
+```text
+Model        requests edit → requests test → inspects failure
+Runtime      checks policy → runs test     → supplies assertion error
+Environment  file changed  → test failed   → edit still present
+```
+
+- **Permission** decides whether an operation may start or requires approval.
+- **Sandbox** limits what the running operation can access.
+- **Verification** establishes the property actually checked. A successful edit says nothing about test results. A failed command may leave partial writes.
+
+### Agent–computer interface
+
+A tool’s description, argument schema and result shape guide the model’s next decision. An empty search invites a broader query. An inaccessible directory calls for a different action. Returning `[]` for both hides that distinction.
+
+**Model Context Protocol (MCP)** standardizes how servers expose tools (operations), resources (data) and prompts (reusable templates) to clients. When adopting a framework, inspect the prompts, tool definitions and retry behavior it adds.
 
 ## 4. Five workflow patterns
 
-| Pattern | Control mechanism | Good fit |
-|---|---|---|
-| Prompt chaining | Pass intermediate results through ordered steps and checks | Extract an API, validate signatures, generate docs |
-| Routing | Select a predefined path with rules or a classifier | Send a ticket to a specialist |
-| Parallelization | Run predefined tasks or repeated trials concurrently | Review several independent concerns |
-| Orchestrator–workers | A model discovers subtasks, workers execute them, results are synthesized | Investigate an unfamiliar change across modules |
-| Evaluator–optimizer | Evaluate a draft and feed actionable feedback into revision | Repair code against an independent test suite |
-
-### Decomposition vs. concurrency
-
-**Sectioning** splits work by concern, such as security and performance. **Voting** repeats the same task and aggregates findings. Both can use separate model calls without full agents.
-
-An orchestrator can also run workers in parallel. The distinguishing feature is **who defines the subtasks**. Code may still own the outer sequence of planning, dispatch and synthesis.
-
-### Aggregating repeated reviews
-
-- **Union** keeps every reported issue for verification. Useful when missing one defect is expensive.
-- **Majority** favors agreement. A rare but correct finding can disappear.
-- **Unanimity** filters isolated reports aggressively and can lose real defects.
-
-**Recall** measures the fraction of real defects found. **Precision** measures the fraction of reported defects that are real. Repeating the same prompt cannot reliably correct a shared false premise. Independent evidence matters more than the number of votes.
-
-### Feedback and termination
-
-Use evaluator–optimizer when success criteria are clear and feedback can improve the next attempt. Keep the acceptance criteria independent of the implementation. Weakening an assertion can improve the score while leaving the defect intact.
+### Prompt chaining · predictable stages
 
 ```text
-Pseudocode
-previous_feedback = []
-for attempt in 1..limit:
-    agent.edit(workspace, task, previous_feedback)
-    result = independent_checks(workspace)
-    if result.passed: return accepted
-    if result.needs_decision: return escalate
-    if no_progress() or budget_exhausted(): return stopped
-    previous_feedback = result.failures
-return limit_reached
+Extract API → Validate signatures → Generate docs
+                      └─ invalid → Stop or repair
 ```
 
-Only the acceptance branch signals success. An outer loop limits attempts. Bound the agent’s tool calls and runtime inside each attempt as well.
+Each stage consumes the previous output. A **gate** can catch a missing signature before a writer turns an incomplete list into convincing documentation. Each sequential call adds latency.
 
-## 5. Diagnosing divergent runs
+### Routing · one of several known paths
 
-Compare the **first divergence** across three fresh runs of one read-only task. Save the exact request, commit, uncommitted changes, model, tools, settings, limits and traces.
+```text
+                 ┌─ bug      → Reproduce
+Issue → Classify ├─ feature  → Scope
+                 └─ question → Answer
+```
 
-- **Different first actions** → compare assembled instructions, history and tool definitions before attributing variation to sampling.
-- **Same action, different permission decision** → compare runtime policies.
-- **Same read, different result** → compare the environment and working directory.
+Route by explicit rules when a reliable label exists. Use a model when classification requires interpretation. Each branch can use a different model, prompt or toolset.
 
-Three traces can reveal a failure mechanism. They cannot establish a dependable success rate.
+### Parallelization · independent calls
 
-## Appendix · Claude Code and Codex
+```text
+Sectioning   Diff → [correctness ‖ performance] → merge
+Voting       Diff → [review A ‖ B ‖ C]         → aggregate
+```
 
-| Concern | Claude Code | Codex |
+**Sectioning** splits predefined concerns. **Voting** repeats the same judgment. Both can use independent model calls without running full agents.
+
+For review findings, group equivalent reports before counting votes.
+
+| Keep a finding when… | Trade-off |
+|---|---|
+| Any reviewer flags it | Favors recall — the share of real defects found |
+| A majority agrees | Filters isolated reports, including valid ones |
+| Everyone agrees | Can improve precision — the share of reports that are correct — at the cost of missed defects |
+
+**Correlated errors** limit voting. If every reviewer assumes an exception implies rollback, one independent persistence test may contribute more evidence than another vote.
+
+### Orchestrator–workers · dynamic decomposition
+
+```text
+                         ┌→ Worker 1 ─┐
+Task → Discover subtasks ├→ …        ├→ Synthesize
+                         └→ Worker N ─┘
+```
+
+Use when the affected components emerge during investigation. The orchestrator decides **which tasks exist**. Scheduling determines **when they run**. Code can still own the outer sequence of delegation and synthesis.
+
+### Evaluator–optimizer · iterative refinement
+
+```text
+Generate → Evaluate ── pass ──────→ Accept
+    ↑         ├─────── limit ─────→ Stop unresolved
+    └─ Revise ←─────── feedback
+```
+
+Use when criteria are clear and feedback suggests a repair. Keep **acceptance criteria** outside the generator’s control. A separate evaluator adds little protection if the generator can weaken the tests it runs.
+
+Stop on success, stalled progress or exhausted time, cost or iteration budgets. Escalate unresolved product decisions. Only the success branch establishes acceptance.
+
+## 5. State and context
+
+| Layer | Contents | Failure mode |
 |---|---|---|
-| Project guidance | `CLAUDE.md` supplies project conventions. Auto memory can retain learned details. | `AGENTS.md` supplies repository guidance. Check the path from the project root to the launch directory for more specific instructions. |
-| Steering an active task | A queued correction can be read after active tool calls finish. Esc interrupts execution. | The CLI supports steering the active turn. Distinguish a correction to ongoing work from a follow-up task. |
+| Environment | Checkout, processes and services | A file changes after the agent reads it |
+| Session history | Messages, requests and observations | A previous branch’s test result remains in the transcript |
+| Active context | Input assembled for one inference | Evidence in the transcript may be missing from this call |
+| Durable guidance | Project instructions and saved memory | A new session inherits an obsolete rule |
 
-Project instructions guide the model. Enforce mandatory checks in the runtime or CI.
+**Resume** continues a conversation. **Fork** copies its history into another session. Neither inherently isolates the files. Separate worktrees can still share a database.
+
+### Context window
+
+Input and generation share a finite token budget. Tool definitions, file contents and logs consume input space. Reasoning models can also spend tokens internally before producing a visible answer.
+
+### Prompt caching · reuse computation
+
+```text
+Call 1   [rules][tools][task]
+Call 2   [rules][tools][task][read A][result A]
+Call 3   [rules][tools][task][read A][result A][read B][result B]
+```
+
+**Append-only history** is one way to manage context. Appending observations instead of rewriting earlier messages helps preserve a common prefix. An eligible cache hit can reduce input cost and latency. Changing an early token, such as a timestamp, breaks prefix matching from that point onward.
+
+**Cached tokens still occupy the window.** Five calls with inputs of 1k, 2k, 3k, 4k and 5k tokens account for 15k input tokens in total. With constant growth and full replay, cumulative input grows quadratically. Actual billing depends on caching and pricing.
+
+### Compaction · recover space
+
+Compaction replaces earlier material with a shorter representation. It frees room for future calls but can lose exact details and change the reusable prefix. Persist decisions outside the conversation. Re-read mutable evidence before relying on it.
+
+### Why runs diverge
+
+Identical user messages can produce different assembled inputs. Even with identical inputs, **sampling** can change the first tool request. Different permissions or workspace state can then change the observation. Compare the first divergence before attributing a difference to the model.
+
+## Appendix · Claude Code and Codex CLI
+
+| Concern | Claude Code | Codex CLI |
+|---|---|---|
+| Project guidance | `CLAUDE.md` and auto memory | `AGENTS.md` and overrides along the path from the project root to the launch directory |
+| Steering | Queue a correction during tool execution or interrupt | Steer the active turn or queue a follow-up |
+| Long sessions | Inspect usage with `/context` and guide summarization with `/compact` | Compacted input can include opaque state. Preserve audit evidence separately. |

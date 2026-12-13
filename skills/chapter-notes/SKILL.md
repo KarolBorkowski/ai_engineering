@@ -1,34 +1,37 @@
 ---
 name: chapter-notes
-description: Create or refresh concise, source-backed English Markdown notes for a chapter or completed readings from the Agentic Software Engineering roadmap. Keep ordinary tutoring and individual questions in chat.
+description: Create or refresh concise, source-backed English Markdown study notes for a completed roadmap chapter or week. Keep ordinary tutoring and individual questions in chat.
 ---
 
 # Chapter notes
 
-Organize knowledge for later recall. Explain only as much as needed to reconstruct the mechanism, recognize a distinction or apply a concept. Write in English even when the discussion is in Polish. Assume general IT knowledge.
+Write a self-contained English technical reference for a reader with general IT knowledge. Before drafting, read the [Week 1 note](../../notes/Agentic%20coding.md) at `notes/Agentic coding.md` in the project root. Use its hierarchy, density and diagrams as a style benchmark. Derive coverage, examples and structure from the current material. Edit the reference note only when it is itself the requested target.
 
-**Coverage takes priority over brevity.** Compress explanations, examples and repetition before cutting concepts. Never drop an important topic to meet a length target. There is no word quota.
+## Select and rank
 
-## Map the material before writing
+Locate the scope in `roadmap 3.0.md`. Inspect the assigned readings, relevant notes and available discussion. Include material actually studied beyond the weekly outline. For each essential reading, identify its main concepts, named variants and relationships. Merge overlaps across sources.
 
-- Locate the numbered chapter in `roadmap 3.0.md`. A chapter may span weeks. For partial coverage, state the scope below the heading and include all material actually studied, even when it goes beyond the weekly outline.
-- Inspect assigned readings, relevant notes and available discussion. Make a working inventory of essential terms, mechanisms, named patterns and variants, relationships, trade-offs and failure modes. Include distinctions clarified during tutoring. Use the inventory for quality control, not as a second outline in the note.
-- Prefer English or original-language sources. Verify supplemental claims. Never attribute a claim to an uninspected source. Distinguish documented behavior, observed results and engineering inference.
-- Resolve discrepancies against primary sources for the relevant version. Distinguish conceptual, implementation and version differences. Flag material unresolved conflicts.
-- Make the note self-contained. Keep reading links in the roadmap. By default omit inline citations, reading lists and bibliographies from the note. Retain required attribution for borrowed figures and explicit user annotations.
+| Rank | Treatment |
+|---|---|
+| Foundations | Give each core abstraction or family a prominent heading. Establish purpose, normal operation and when to choose it. |
+| Supporting mechanisms | Group under the concept they enable. Explain the effect on a decision. |
+| Implementation details | Keep consequential exceptions close to the claim. Compare agent-specific behavior on shared dimensions in a final appendix when useful. |
 
-## Organize for retrieval
+Importance determines space. Discussion length, source length and the roadmap’s running example carry no extra weight. Keep exercises and diagnostic procedures in the roadmap.
 
-- Group related concepts by how they fit together. Lead with the organizing distinction. Give each major concept a visible name and a concise meaning. Use recognizable headings, short paragraphs and bold terms so a reader can locate a concept without reading the whole note.
-- Use parallel phrasing for related terms. Compare alternatives along the same axes. Keep consequential caveats beside the claim they qualify. Distinguish a pattern from a variant and an implementation from a general principle.
-- Add a short example where it clarifies a mechanism or exposes a failure. Keep the example subordinate to the concept. Avoid textbook introductions, quizzes, chronological recaps, generic advice and repeated conclusions.
-- Visuals are optional. Use a table for meaningful comparisons, Mermaid for flows or a small code block for an executable idea. Label pseudocode. Skip visuals that duplicate nearby prose. Inspect images before use, verify provenance and credit borrowed illustrations. Store files in `notes/assets/` with relative paths and descriptive alt text.
-- End with an agent-specific appendix when implementation differences affect usage. Compare tools on shared dimensions. Keep volatile details out of the general explanation.
+## Compose
 
-## Update and verify
+- Use compact definitions and informative headings. Give related patterns comparable treatment. When control flow distinguishes them, show each flow in consistent miniature diagrams. Use labeled pseudocode for loops whose execution order matters. Skip visuals that add no information.
+- Use examples only to clarify a distinction. Give the mechanism more space than its example. Explain limitations after normal behavior. Compress prose before sacrificing concepts. No word quota.
+- Verify supplementary facts. Distinguish documented behavior from inference. Check primary sources for differences in terminology, implementation and version. Flag consequential unresolved disagreements. Never attribute claims to uninspected sources.
+- Keep reading links out of the note. For borrowed illustrations verify provenance and credit as required. Inspect assets, use descriptive alt text and relative paths under `notes/assets/`.
 
-Use the chapter title without its number for the filename and H1. Preserve spaces, capitalization and punctuation. Example: `## 1. Agentic coding` becomes `notes/Agentic coding.md` with `# Agentic coding`.
+## Deliver
 
-Integrate findings into the relevant sections of the same note. Replace stale explanations, merge duplicates and preserve user annotations and useful assets. For preview requests, respond in chat only.
+Use the chapter title without its number for both H1 and `notes/<Chapter title>.md`. For partial coverage, show the week below the title. Integrate updates by concept, removing duplication and preserving user annotations and assets. For preview requests use chat only.
 
-Before delivery, match every important item in the inventory to a specific passage. Restore missing concepts and relationships. A bare name or external link is insufficient. Verify that the reader can find each concept quickly and understand it without the readings. Check local assets. Return a link to the note and disclose any material source gaps.
+Review twice before saving:
+1. **Coverage** — Match each essential concept and variant to a passage that explains it. Restore missing links between concepts.
+2. **Proportion** — Scan headings alone. Promote buried foundations. Trim repeated explanations, anecdotes and troubleshooting that overshadow them. Verify local assets.
+
+Return the note link and disclose material gaps in source coverage.
