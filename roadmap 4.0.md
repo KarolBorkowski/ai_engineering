@@ -1,4 +1,4 @@
-# Agentic Software Engineering — Roadmap 3.0
+# Agentic Software Engineering — Roadmap 4.0
 
 **8 stages · 12–16 weeks · 20–40 minutes per session**
 
@@ -11,7 +11,7 @@ Use one small feature at work or in a local repository. The examples follow a CS
 | 4 | Specifications | What must a human decide? |
 | 5 | Verification | How could a passing patch be wrong? |
 | 6–7 | Skills, hooks and MCP | Where should a capability live? |
-| 8–9 | Workflows | Who controls the next step? |
+| 8–9 | Workflows | Who controls each step and what can it see? |
 | 10 | Multiple agents | What can run independently? |
 | 11–12 | Harnesses | How do we enforce constraints and recover from failures? |
 
@@ -34,6 +34,8 @@ Check off **Explain** when you can answer without notes. Allow **about 60 hours*
 - [ ] **Explain** — Why might identical prompts lead to different actions? Separate sampling variability from changes in context or environment.
 
 **Recommended** — [Model basics](https://platform.openai.com/docs/concepts) for tokens and reasoning models · [Codex documentation](https://developers.openai.com/codex/cli/) for the CLI.
+
+**Recommended** — [mini-SWE-agent](https://mini-swe-agent.com/latest/). Trace one iteration in the source code. Find where the agent requests an action, records the observation and decides to stop.
 
 **Baseline for week 9** — Run one read-only investigation in three fresh sessions. Save the traces, exact task, commit, model, tools, settings and limits.
 
@@ -74,7 +76,9 @@ Check off **Explain** when you can answer without notes. Allow **about 60 hours*
 
 **Recommended** — [Claude Code in Large Codebases](https://claude.com/resources/articles/how-claude-code-works-in-large-codebases-best-practices-and-where-to-start). Compare symbol search for precise references with semantic search for unfamiliar vocabulary.
 
-**Optional** — [Graphify](https://github.com/Graphify-Labs/graphify) for graph-based code navigation.
+**Optional** — [Graphify](https://github.com/Graphify-Labs/graphify). Trace one dependency across modules. Compare a graph query with symbol search. Which relationships does the graph reveal, and which still need verification in code?
+
+**Optional** — [Aider Repository Map](https://aider.chat/docs/repomap.html). Compare how Aider ranks symbols for a limited context budget with how Graphify answers a dependency query.
 
 - [ ] **Build** — Add a repository instruction file linking to the current import policy and tests. Change the policy in a disposable checkout. Verify that a fresh session cites the updated source.
 
@@ -120,6 +124,10 @@ Check off **Explain** when you can answer without notes. Allow **about 60 hours*
 
 **Recommended** — [Using Skills to Accelerate OSS Maintenance](https://developers.openai.com/blog/skills-agents-sdk). Identify what the authors automated outside the model. Compare skill discovery and invocation with [Codex Skills](https://developers.openai.com/codex/skills/).
 
+**Recommended** — [Superpowers](https://github.com/obra/superpowers/tree/main/skills). Read the brainstorming and writing-plans skills side by side. Trace how an approved design becomes a plan. Identify which steps rely on the model following instructions and which a hook could enforce.
+
+**Recommended** — [Evaluating Skill Output Quality](https://agentskills.io/skill-creation/evaluating-skills). Use the same readings to generate notes with and without `chapter-notes`. Compare concept coverage, factual accuracy and ease of navigation.
+
 ### Week 7 — MCP and tool design
 
 **Goal** — Design an import preview tool with bounded results and distinct failure modes.
@@ -137,9 +145,11 @@ Check off **Explain** when you can answer without notes. Allow **about 60 hours*
 
 ### Week 8 — Prompts as functions, workflows as programs
 
-**Goal** — Combine typed model outputs with independent checks of the evidence they cite.
+**Goal** — Define an LLM function contract and validate the evidence behind its output.
 
-- [ ] **Concepts** — Treat a model call as a fallible function. Specify inputs, allowed tools, output schema, evidence checks and an explicit outcome for insufficient evidence.
+- [ ] **Concepts** — An **LLM function contract** defines typed inputs, instructions, context, allowed tools, output schema, failure behavior and resource limits.
+- [ ] **Essential** — [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs/). Map a typed result to JSON Schema. Separate structural validation from semantic checks. Handle refusals and incomplete responses explicitly.
+- [ ] **Example** — A review cites a nonexistent file. The result satisfies the schema. Check the path against the target revision, return validation feedback for one retry, then report insufficient evidence if the citation still fails.
 - [ ] **Essential** — Revisit [Building Effective Agents](https://www.anthropic.com/research/building-effective-agents). Match each pattern to a problem.
 
 | Pattern | Example | Failure to watch |
@@ -150,22 +160,35 @@ Check off **Explain** when you can answer without notes. Allow **about 60 hours*
 | Orchestrator–workers | Discover affected modules dynamically | Unbounded scope |
 | Evaluator–optimizer | Revise a patch against a test | Weak grader rewards a shortcut |
 
-- [ ] **Essential** — [Claude Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview). Trace a single call and identify which loop the SDK owns.
+#### Required exercise · Two model calls in plain Python (60–90 min)
+
+- [ ] **One call** — Send a small sample diff over HTTP with a JSON Schema for `Analysis` containing changed paths and risk flags. Inspect the raw request and response before introducing an SDK.
+- [ ] **Two calls** — Wrap the first call in `analyze_diff`. Validate its output with Pydantic and check each path against the diff. Pass the original diff and validated analysis to a second structured call returning `Review` with findings and evidence.
+
+```python
+analysis: Analysis = analyze_diff(diff)
+review: Review = review_changes(diff, analysis)
+```
+
+- [ ] **Failure case** — Inject a well-formed analysis containing a nonexistent path. Verify that the program reports the bad reference and skips the second call.
+- [ ] **Essential** — Compare your script with the [Claude Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview). A model SDK can simplify individual requests. Trace how an agent SDK manages repeated calls, tool execution and stopping. Which checks must your application still enforce?
 - [ ] **Explain** — Which guarantees come from the schema, the repository and a human decision respectively?
 
 **Recommended** — [Pydantic AI — Output](https://ai.pydantic.dev/output/) for typed results and validation · [Codex SDK](https://developers.openai.com/codex/sdk/) for comparison.
 
-### Week 9 — Control flow and escalation
+### Week 9 — Control flow and programmable context management
 
-**Goal** — Decide when to retry, stop or refer a policy conflict to a human.
+**Goal** — Control both the next action and the information available to each model call.
 
 - [ ] **Concepts** — Compare open exploration with an explicit path through retrieval, evidence checking and escalation. Distinguish invalid output, transient failure and product ambiguity.
+- [ ] **Essential** — [Context engineering in agents](https://docs.langchain.com/oss/python/langchain/context-engineering). Focus on constructing inputs from workflow state. Filter history, inject relevant evidence, select tools dynamically and budget tokens per step.
+- [ ] **Example** — Give the investigator search tools and the issue. Give the reviewer the approved contract, diff and source references. Withhold the investigator’s conclusion to preserve independent judgment.
 - [ ] **Essential** — Revisit [Claude Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview) with one question. Where can the caller bound retries, tool access and execution time?
 - [ ] **Explain** — Where would you allow a cheaper model, spend more reasoning time or cache stable context? Which changes could alter correctness as well as latency?
 
 **Recommended** — [LangGraph overview](https://docs.langchain.com/oss/python/langgraph/overview). Compare durable state and branching with what a short script can express.
 
-- [ ] **Build** — Wrap the week 1 investigation in a state machine using one SDK. Check cited files, allow one retry and escalate conflicts. Alternate three fresh runs per mode under matched conditions. Compare traces with each other and the original baseline.
+- [ ] **Build** — Wrap the week 1 investigation in a state machine using one SDK. Build each step’s input from explicit state. Log the evidence, tool selection and token budget. Check cited files, allow one retry and escalate conflicts. Alternate three fresh runs per mode using the same context policy to isolate control flow. Compare traces with each other and the original baseline.
 
 ## 7. Multi-agent orchestration
 
@@ -221,13 +244,12 @@ Check off **Explain** when you can answer without notes. Allow **about 60 hours*
 - **Workflow optimization** — [DSPy’s declarative programming model](https://arxiv.org/abs/2310.03714) for composing and optimizing model calls.
 - **Packaging** — [Claude Code Plugins](https://code.claude.com/docs/en/plugins) for distributing shared capabilities.
 - **Parallel work** — [Git worktrees](https://git-scm.com/docs/git-worktree) for isolated checkouts.
-- **Architecture** — [Building the Agentic Software Factory](https://www.oreilly.com/library/view/building-the-agentic/9781807782771/) for a longer perspective.
 
 ## Additional practice
 
 Use [Roadmap 2.0](./roadmap%202.0.md) as a lab manual. Match labs by topic. The week numbers differ between editions.
 
-| Week in 3.0 | Week in 2.0 | Related exercise |
+| Week in 4.0 | Week in 2.0 | Related exercise |
 |---|---|---|
 | 1–2 | 1 | Trace the agent loop and save a baseline |
 | 3 | 3–4 | Compare retrieval strategies and session handoffs |
