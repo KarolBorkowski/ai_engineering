@@ -1,7 +1,5 @@
 # Agentic coding
 
-*Week 1 · Inside the agent loop*
-
 Three decisions define a coding system. **Capabilities** determine what the model can request. **Control flow** determines who chooses the next action. **State** determines what evidence reaches the next decision.
 
 ## 1. Augmented LLM
@@ -168,9 +166,19 @@ Stop on success, stalled progress or exhausted time, cost or iteration budgets. 
 
 **Resume** continues a conversation. **Fork** copies its history into another session. Neither inherently isolates the files. Separate worktrees can still share a database.
 
-### Context window
+### Context window and token representations
 
 Input and generation share a finite token budget. Tool definitions, file contents and logs consume input space. Reasoning models can also spend tokens internally before producing a visible answer.
+
+```text
+Runtime       messages + tool definitions
+Tokenizer     sequence of token IDs
+Transformer   one vector per position → contextual vectors → next-token scores
+```
+
+For a text input of **n** tokens and hidden width **d**, the initial embeddings form an **n × d** matrix. In causal self-attention, each head at each position weights the value vectors of accessible positions according to query–key similarity. The weighted sum is part of ordinary inference, even for short inputs.
+
+**Overflow** means the requested token budget exceeds the window. The client can shorten the input or the request may fail. **Context degradation** can occur within the limit. A model may overlook a constraint buried in long logs. Focused retrieval can help, provided it includes dependencies such as a transaction policy defined outside the importer.
 
 ### Prompt caching · reuse computation
 
@@ -198,6 +206,106 @@ Truncating each result still allows many small results to fill the window. Persi
 
 Identical user messages can produce different assembled inputs. Even with identical inputs, **sampling** can change the first tool request. Different permissions or workspace state can then change the observation. Compare the first divergence before attributing a difference to the model.
 
+## 6. Reusing instructions and capabilities
+
+### Project guidance, prompts and skills
+
+| Mechanism | How it reaches the model | Choose it for |
+|---|---|---|
+| Project guidance | Runtime loads applicable instructions for the workspace | Conventions and standard test commands |
+| Reusable prompt | A person or application supplies saved text, optionally filling a template | A recurring request such as reviewing a supplied diff |
+| Skill | Runtime discovers a named package and loads instructions on invocation | A procedure the agent should recognize or users should be able to invoke by name |
+
+The same Markdown can serve as a prompt or the body of a skill. **Progressive disclosure** keeps the initial cost small. The runtime exposes the name and description, loads `SKILL.md` when selected explicitly or by task match, then accesses supporting references, scripts or assets as needed.
+
+A single skill can guide a whole tutoring session, choosing between a reading, discussion and feedback after each reply. Put required ordering in executable code and arrange for the runtime to invoke it.
+
+### CLI and MCP integrations
+
+Use an existing **CLI** when a local command already exposes the operation and its result is easy to parse. Use an **MCP server** when a client needs discoverable tools or resources across a standard interface. Either can fetch an issue. Check which credentials each uses and whether a read-only task also gains publishing rights.
+
+## 7. Independent review and debugging
+
+### Subagents · isolate an investigation
+
+```text
+Main agent → scoped task + evidence → subagent loop → findings → main agent
+```
+
+A **subagent** runs its own investigation in a separate context. Returning findings keeps exploratory logs out of the parent’s window. A fresh reviewer can also avoid inheriting the implementer’s assumptions. Delegation adds calls and can lose crucial context during handoff. Separate context alone provides no filesystem or permission isolation.
+
+**Review against the specification.** Give the reviewer the diff, requirements, relevant architecture decisions, tests and known regressions. Leave out speculative debugging history unless needed. Ask for the violated requirement, triggering input and evidence. Exclude style when the goal is correctness. An open-ended search for improvements can bury a real defect under cosmetic suggestions.
+
+### Regression tests · prove the fix changes behavior
+
+```text
+Reproduce → Failing test → Diagnose cause → Choose fix → Rerun test and suite
+```
+
+Capture the failing command, input, trace and whether the failure is intermittent. Find the uncovered behavior and use the project’s test conventions to exercise the relevant boundary or error path. Confirm the test fails for the expected reason before editing production code. Compare candidate fixes against that cause.
+
+For **batch atomicity**, put a valid row before a conflicting one. Assert the conflict and compare persisted IDs and values with the pre-import state from a fresh read. A row count misses overwrites. An exception alone can pass before the fix.
+
+Keep the command and observed result with the review. For behavior outside the suite, run the application and inspect the outcome against a fixture or expected UI.
+
+## 8. Hooks, permissions and sandboxing
+
+### Hooks · react to runtime events
+
+An **event** determines when the runtime invokes a handler. A **matcher** selects occurrences, often by tool name. Choose the event according to the effect you need.
+
+```text
+Before tool    request → policy check → allow or block execution
+After tool     successful edit → formatter → updated file
+File change    watched path changes → handler, regardless of editor
+Turn end       stop attempt → typecheck → finish or return diagnostics
+```
+
+A post-edit handler runs too late to prevent the write. A matcher for editing tools misses a shell command that changes the same file. Use a file watcher when the changed path matters more than the tool.
+
+**Control and feedback** serve different purposes. A blocking result keeps the loop running. Diagnostics tell the model what to repair. A model-evaluated goal can judge progress against a broad condition. Prefer an executable check for a precise invariant and enforce release criteria independently in CI.
+
+### Permissions · authorize actions
+
+An **allowlist** grants selected operations under a restrictive default. A **deny rule** blocks matching requests. An **approval prompt** defers a decision to a person. Match the scope to the requirement. Denying one editor access to a file can leave other writers available.
+
+### Sandbox · restrict resources
+
+Apply **least privilege** to the process and its descendants. Limit writable directories, exclude secrets from readable paths and restrict network access. Read-only access protects integrity while leaving contents visible. Check remote tools separately because a local sandbox may have no control over their credentials or network access.
+
+## 9. Prompt injection and the lethal trifecta
+
+**Indirect prompt injection** occurs when a model treats instructions embedded in retrieved content as directions for the task. An issue, document or tool result can carry such instructions even when the user’s request is benign.
+
+```text
+Untrusted content ─┐
+                   ├→ agent with outbound access → possible disclosure
+Private data ──────┘
+```
+
+The **lethal trifecta** combines exposure to untrusted content, access to private data and a way to communicate externally. Assess the combined system. A single integration can supply all three, or separate tools can complete the path together.
+
+**Break the path** by removing the capability the task can spare. If review requires both public issues and private code, keep the draft local for human approval. Cover alternative outbound channels such as shell networking and external resource requests. A second model screening drafts can miss the same manipulation.
+
+### Privilege separation for automated publication
+
+```text
+Private reviewer → strict validator → fixed template → restricted publisher
+```
+
+Give the reviewer no direct outbound access. Keep publication credentials with a small program. Accept only required fields such as a Boolean and a closed category enum, reject extra properties and choose the destination in trusted code. Free text can carry secrets even in valid JSON. A narrow schema reduces channel capacity, yet the choice among allowed values can still convey information. Publish only fields whose disclosure is acceptable.
+
+## 10. Headless CLI or agent SDK?
+
+```text
+Headless CLI   CI job → agent process → structured report → CI decision
+Agent SDK      application ↔ session events and callbacks ↔ agent loop
+```
+
+Use a **headless CLI** when a script can launch the task, capture output and handle the exit status. A CI reviewer can stream events and return schema-constrained JSON. Check for a missing report separately from a report with zero findings.
+
+Use an **agent SDK** when the application needs to participate during execution. For example, route a permission request to an approver, persist session identity and resume the correct investigation when a decision arrives. Some CLIs also support streaming and resumption. The SDK earns its cost when managing that interaction through subprocesses becomes the harder part of the application.
+
 ## Appendix · Runtime implementations
 
 ### mini-SWE-agent · tracing one iteration
@@ -221,3 +329,21 @@ The default observation template keeps the head and tail of long command output.
 | Project guidance | `CLAUDE.md` and auto memory | `AGENTS.md` and overrides along the path from the project root to the launch directory |
 | Steering | Queue a correction during tool execution or interrupt | Steer the active turn or queue a follow-up |
 | Long sessions | Inspect usage with `/context` and guide summarization with `/compact` | Compacted input can include opaque state. Preserve audit evidence separately. |
+
+### Tool events and permissions
+
+| Concern | Claude Code | Codex | Cursor |
+|---|---|---|---|
+| Project instructions | `CLAUDE.md` | `AGENTS.md` | `.cursor/rules/*.mdc` or `AGENTS.md` in the editor |
+| Before and after tools | `PreToolUse`, `PostToolUse` | `PreToolUse`, `PostToolUse` | `preToolUse`, `postToolUse` |
+| React to edits | Match `Edit` or `Write`, or watch paths with `FileChanged` | Match `apply_patch` on tool events | `afterFileEdit` |
+| Turn completion | `Stop` | `Stop` | `stop` |
+| Access controls | Tool and path rules plus sandbox | Command prefix rules and sandbox or permission profiles | CLI tool filters and sandbox |
+
+**Claude Code review.** Use `/code-review` for a fresh review of the diff or supply a focused spec review prompt to a subagent. Use `/goal` for a model-judged completion condition and `/verify` to exercise the application.
+
+**Claude Code matchers.** In a hook, `Edit|Write` matches tool names. In permissions, `Edit(path)` covers built-in editing tools including Write. `Read(path)` also applies to searches such as Grep and Glob on a best-effort basis. Use OS-level isolation for sensitive files.
+
+**Claude Code completion checks.** A `Stop` handler can run `pnpm tsc --noEmit 1>&2 || exit 2`. The redirect sends compiler output to stderr. Exit code 2 blocks the stop and feeds stderr back to the model. Repeated blocks have limits. Other runtimes can use different hook response formats.
+
+**Claude Code structured output.** In headless mode, `claude -p` supports `--output-format json` with `--json-schema`. Read the validated payload from `structured_output` when present.

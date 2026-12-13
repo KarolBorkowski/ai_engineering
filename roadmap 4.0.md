@@ -118,6 +118,7 @@ Check off **Explain** when you can answer without notes. Allow **about 60 hours*
 **Goal** — Decide which parts of a review belong in a skill, a hook or CI.
 
 - [ ] **Concepts** — A prompt supplies the request. A skill describes a procedure. A script performs an exact check. A hook reacts to an event. CI can enforce a merge requirement independently.
+- [ ] **Reusable prompts** — Save a prompt when only the review target changes. Use a skill when the reviewer also needs a shared procedure, reference files or scripts.
 - [ ] **Essential** — [Agent Skills](https://agentskills.io/) and [Claude Code Skills](https://code.claude.com/docs/en/skills). Compare discovery, activation criteria, references and scripts.
 - [ ] **Essential** — [Hooks reference](https://code.claude.com/docs/en/hooks). Trace one pre-edit and one post-edit event, including timeout behavior.
 - [ ] **Explain** — How would you distinguish a skill that never activated, a faulty procedure and an edit path the hook never observed?
@@ -148,6 +149,7 @@ Check off **Explain** when you can answer without notes. Allow **about 60 hours*
 **Goal** — Define an LLM function contract and validate the evidence behind its output.
 
 - [ ] **Concepts** — An **LLM function contract** defines typed inputs, instructions, context, allowed tools, output schema, failure behavior and resource limits.
+- [ ] **Prompt templates** — Separate stable instructions from parameters such as the diff and review criteria. Compose each prompt from the parts its function needs and version the template alongside the function.
 - [ ] **Essential** — [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs/). Map a typed result to JSON Schema. Separate structural validation from semantic checks. Handle refusals and incomplete responses explicitly.
 - [ ] **Example** — A review cites a nonexistent file. The result satisfies the schema. Check the path against the target revision, return validation feedback for one retry, then report insufficient evidence if the citation still fails.
 - [ ] **Essential** — Revisit [Building Effective Agents](https://www.anthropic.com/research/building-effective-agents). Match each pattern to a problem.
