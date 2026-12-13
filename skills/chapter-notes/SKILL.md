@@ -9,7 +9,7 @@ Write a self-contained English technical reference for a reader with general IT 
 
 ## Select and rank
 
-Locate the scope in `roadmap 3.0.md`. Inspect the assigned readings, relevant notes and available discussion. Include material actually studied beyond the weekly outline. For each essential reading, identify its main concepts, named variants and relationships. Merge overlaps across sources.
+Locate the scope in `roadmap 4.0.md`. Inspect the assigned readings, relevant notes and available discussion. Include material actually studied beyond the weekly outline. For each essential reading, identify its main concepts, named variants and relationships. Merge overlaps across sources.
 
 | Rank | Treatment |
 |---|---|

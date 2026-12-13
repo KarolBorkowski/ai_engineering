@@ -58,6 +58,18 @@ This simplified loop handles one request per call. With concurrent tools, **call
 
 **Gather context → act → verify** describes a strategy. A read may settle the question immediately. A failed verification can send the agent back to investigation.
 
+### From a prompt template to model input
+
+**Prompt templating** fills placeholders such as `{{task}}` with runtime values. The rendered instructions and task become messages. Each tool interaction adds the model’s request and the corresponding result.
+
+```text
+Template + task → system and user messages
+                → append assistant tool call and tool result
+                → send updated messages with tool definitions
+```
+
+In a **message-based API**, the current request and prior turns can share one `messages` list. A client adapter translates that structure into the provider’s request format, typically JSON. The serving system formats the model input and encodes it as tokens. The wire format and the model’s token sequence are different representations.
+
 ### Reading a trace
 
 ```text
@@ -73,6 +85,13 @@ Environment  file changed  → test failed   → edit still present
 ### Agent–computer interface
 
 A tool’s description, argument schema and result shape guide the model’s next decision. An empty search invites a broader query. An inaccessible directory calls for a different action. Returning `[]` for both hides that distinction.
+
+**Tool count is a poor measure of authority.** One shell can expose every command available to its process.
+
+| Interface | Advantage | Cost |
+|---|---|---|
+| Universal shell | Compose existing commands through one tool definition | Harder to validate intent and restrict individual operations |
+| Specialized tools | Easier to define narrow input schemas and enforce per-operation permissions | Every definition supplied to the model consumes context, even when unused |
 
 **Model Context Protocol (MCP)** standardizes how servers expose tools (operations), resources (data) and prompts (reusable templates) to clients. When adopting a framework, inspect the prompts, tool definitions and retry behavior it adds.
 
@@ -165,15 +184,37 @@ Call 3   [rules][tools][task][read A][result A][read B][result B]
 
 **Cached tokens still occupy the window.** Five calls with inputs of 1k, 2k, 3k, 4k and 5k tokens account for 15k input tokens in total. With constant growth and full replay, cumulative input grows quadratically. Actual billing depends on caching and pricing.
 
-### Compaction · recover space
+### Managing context size
 
-Compaction replaces earlier material with a shorter representation. It frees room for future calls but can lose exact details and change the reusable prefix. Persist decisions outside the conversation. Re-read mutable evidence before relying on it.
+| Strategy | What changes | Risk |
+|---|---|---|
+| Selective retrieval | Fetch only the relevant excerpt when needed | Miss a dependency outside the selected region |
+| Output truncation | Drop part of a large result before adding it to history | Lose the decisive error halfway through a log |
+| Compaction | Replace accumulated history with a shorter representation | Lose details and disrupt prefix reuse |
+
+Truncating each result still allows many small results to fill the window. Persist critical decisions outside the conversation and re-read mutable evidence when freshness matters.
 
 ### Why runs diverge
 
 Identical user messages can produce different assembled inputs. Even with identical inputs, **sampling** can change the first tool request. Different permissions or workspace state can then change the observation. Compare the first divergence before attributing a difference to the model.
 
-## Appendix · Claude Code and Codex CLI
+## Appendix · Runtime implementations
+
+### mini-SWE-agent · tracing one iteration
+
+In `DefaultAgent`, the core of `step()` is a single expression.
+
+```python
+return self.execute_actions(self.query())
+```
+
+- **Initialize** — `run()` renders the Jinja templates in `mini.yaml` and seeds `self.messages`.
+- **Decide** — `query()` passes the history to the model adapter and appends the reply. The LiteLLM adapter exposes `BASH_TOOL` and handles provider-specific API details.
+- **Observe** — `execute_actions()` passes actions to `env.execute()` and appends formatted observations. The loop continues until an exit message is recorded.
+
+The default observation template keeps the head and tail of long command output. The LiteLLM adapter treats context overflow as a terminal error. This path limits individual results without automatically compacting history.
+
+### Claude Code and Codex CLI
 
 | Concern | Claude Code | Codex CLI |
 |---|---|---|
