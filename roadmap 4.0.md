@@ -188,6 +188,8 @@ review: Review = review_changes(diff, analysis)
 
 **Recommended** — [LangGraph overview](https://docs.langchain.com/oss/python/langgraph/overview). Compare durable state and branching with what a short script can express.
 
+**Optional** — [Tool-Prune](https://arxiv.org/abs/2612.12523) and [jev](https://unoblox.ai/docs/systemone). Compare shortlisting tools for the LLM with routing directly to a predefined operation. When should low confidence trigger a fallback? Weigh token savings against missed tools and extra latency.
+
 - [ ] **Build** — Wrap the week 1 investigation in a state machine using one SDK. Build each step’s input from explicit state. Log the evidence, tool selection and token budget. Check cited files, allow one retry and escalate conflicts. Alternate three fresh runs per mode using the same context policy to isolate control flow. Compare traces with each other and the original baseline.
 
 ## 7. Multi-agent orchestration
